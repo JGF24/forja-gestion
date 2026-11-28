@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+/* Colores y tipografías de Forja Gym. Se usan como bg-fondo, text-forja, font-titulo... */
+@theme inline {
+  --color-fondo: #0d0d0f;
+  --color-panel: #17171b;
+  --color-panel-2: #1f1f25;
+  --color-borde: #2c2c34;
+  --color-texto: #f3f1ec;
+  --color-suave: #a4a4ad;
+  --color-forja: #ff5a1f;
+  --color-forja-osc: #e04a12;
+  --color-bien: #34d399;
+  --color-aviso: #fbbf24;
+  --color-mal: #f87171;
+  /* Gráficos: dos series que se distinguen también con daltonismo, y la línea base del eje. */
+  --color-serie-1: #338ced;
+  --color-serie-2: #e76624;
+  --color-eje: #4a4a55;
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-titulo: var(--font-titulo), var(--font-geist-sans), sans-serif;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-forja);
+  outline-offset: 2px;
+}

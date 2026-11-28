@@ -1,0 +1,177 @@
+# Forja Gestión
+
+Aplicación web completa para un gimnasio (Forja Gym, negocio ficticio): área de socios y panel de gestión para el equipo, con usuarios, roles y base de datos.
+
+Es el proyecto para aprender lo que piden los encargos grandes: inicio de sesión, permisos, base de datos, panel de administración y pagos.
+
+## Qué hace (las 4 fases)
+
+- **Registro e inicio de sesión** con email y contraseña.
+- **Tres roles:** socio, entrenador y administrador. El primer usuario que se registra es el administrador.
+- **Área del socio:** ve su plan y su estado, y cambia su nombre y su teléfono.
+- **Panel del equipo:** resumen (socios activos, ingresos previstos, pausas), lista de socios con buscador y filtro, y ficha de cada socio.
+- **Solo el administrador** cambia el plan, el estado y el rol de un socio.
+- **Clases y reservas:** horario de los próximos 7 días con las plazas que quedan, reservar y cancelar con un clic, y «Mis reservas».
+- **Aforo sin fallos:** si varias personas piden la última plaza a la vez, solo entra una. Lo garantiza la base de datos, no la web.
+- **Reglas de las reservas:** hace falta una cuenta activa y un plan con clases (el Básico no las incluye); no se reserva dos veces la misma clase, ni una clase cancelada o ya empezada.
+- **Para el equipo:** lista de asistentes de cada clase. El administrador puede cancelar una clase y completar el horario.
+- **Horario automático:** cada noche se crean solas las sesiones que faltan para tener dos semanas por delante.
+- **Pagos de la cuota con Stripe (modo prueba):** el socio elige plan en «Mi plan», paga con tarjeta en la página de Stripe y al volver ya tiene el plan activo. La cuota se cobra sola cada mes.
+- **Gestionar la suscripción:** cambiar de plan, cambiar de tarjeta, cancelar y ver las facturas, desde el portal de Stripe.
+- **Historial de pagos:** el socio ve los suyos y el equipo ve los de cada socio en su ficha.
+- **El plan depende del pago:** si la tarjeta falla no se activa nada; si se cancela, el plan dura hasta el final del mes pagado y luego se quita solo.
+- **Estadísticas para el equipo:** cifras principales y cuatro gráficos (altas por mes, socios por plan, plazas reservadas por día según el canal y ocupación de cada clase), con los mismos datos en tabla.
+- **Conexión con el bot de WhatsApp:** el bot reserva, lista y cancela a través de esta web. Un socio que escribe por WhatsApp reserva con su cuenta; quien no es socio reserva su clase de prueba, y el gimnasio la ve como un contacto nuevo. El aforo es uno solo para la web y para el bot.
+- **Seguridad en la base de datos:** las reglas (RLS) deciden qué filas ve y cambia cada usuario, así que aunque alguien se salte la web no puede leer ni tocar datos ajenos.
+
+## Cómo está hecho
+
+| Archivo o carpeta | Para qué sirve |
+|---|---|
+| `supabase/migrations/` | Las tablas, los roles y las reglas de seguridad de la base de datos. |
+| `src/proxy.ts` | Se ejecuta antes de cada página: renueva la sesión y hace las redirecciones rápidas. |
+| `src/lib/auth.ts` | Quién ha iniciado sesión y qué rol tiene (`exigirUsuario`, `exigirRol`). |
+| `src/lib/datos.ts` | Las consultas a la base de datos. |
+| `src/lib/stripe.ts` | La conexión con Stripe y si los pagos están configurados. |
+| `src/lib/pagos.ts` | Copia en la base de datos lo que dice Stripe: suscripciones y pagos. |
+| `src/app/api/stripe/` | `webhook` recibe los avisos de Stripe; `retorno` es adonde vuelve el socio después de pagar. |
+| `src/lib/bot.ts` | La clave del bot y qué datos se le aceptan. |
+| `src/app/api/bot/reservas/` | La puerta por la que el bot de WhatsApp reserva, lista y cancela. |
+| `src/lib/validacion.ts` | Qué datos se aceptan en cada formulario. |
+| `src/app/acciones/` | Lo que pasa al enviar un formulario (entrar, registrarse, guardar cambios). |
+| `src/app/(acceso)/` | Páginas de login y registro. |
+| `src/app/panel/` | El área privada: inicio, clases, mis reservas, mi plan, mis datos, socios, fichas y estadísticas. |
+| `src/components/` | Piezas de la interfaz: formularios, menú, tarjetas, etiquetas y gráficos (`graficos.tsx`, sin librerías). |
+| `tests/` | Pruebas de la validación de los formularios. |
+| `herramientas/socios-ejemplo.mjs` | Crea socios, entrenadores, reservas, cuatro semanas de historial y clases de prueba de ejemplo. |
+| `herramientas/probar-reservas.mjs` | Comprueba las reglas de las reservas contra la base de datos real (19 comprobaciones). |
+| `herramientas/stripe-preparar.mjs` | Crea los planes y el portal del cliente en Stripe y los conecta con la base de datos. |
+| `herramientas/probar-pagos.mjs` | Prueba los pagos de punta a punta con tarjetas de prueba (23 comprobaciones). |
+| `herramientas/probar-bot.mjs` | Prueba la conexión con el bot haciendo sus mismas llamadas (30 comprobaciones). |
+
+Tecnologías: Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS 4, Supabase (PostgreSQL y autenticación), Stripe y Zod.
+
+## Ponerlo en marcha
+
+1. Crea una cuenta gratis en [supabase.com](https://supabase.com) y un proyecto nuevo.
+2. Ejecuta los archivos de `supabase/migrations/` en la base de datos (con `npx supabase db push`, o pegándolo en el SQL Editor de Supabase).
+3. Copia `.env.example` como `.env.local` y rellena la dirección del proyecto y la clave pública. Para los pagos, rellena también las tres claves del apartado «Pagos» (ver más abajo).
+4. Instala y arranca:
+
+```powershell
+npm install
+npm run dev
+```
+
+5. Abre http://localhost:3000 y regístrate: el primer usuario será el administrador.
+6. Opcional: `node herramientas/socios-ejemplo.mjs` crea 2 entrenadores y 20 socios ficticios para que el panel tenga contenido (instrucciones dentro del archivo). Con `--borrar` los quita.
+
+## Comprobaciones
+
+```powershell
+npm test          # pruebas de validación
+npm run typecheck # tipos de TypeScript (antes: npx next typegen)
+npm run lint      # revisor de código
+npm run build     # compilación de producción
+```
+
+Las reglas de las reservas se prueban contra la base de datos de verdad, con usuarios temporales que se borran al terminar. Hace falta la clave secreta del proyecto (Supabase → Project Settings → API keys) en `.env.local`, como `SUPABASE_SECRET_KEY`:
+
+```powershell
+node herramientas/probar-reservas.mjs
+```
+
+Los pagos se prueban igual, con la web arrancada en otra ventana (`npm run dev`):
+
+```powershell
+node herramientas/probar-pagos.mjs
+```
+
+Crea un socio temporal, le cobra con las tarjetas de prueba de Stripe, manda a la web los avisos firmados y comprueba que la base de datos queda como debe. Al terminar lo borra todo, también en Stripe. Solo funciona con una clave de pruebas (`sk_test_`).
+
+Y la conexión con el bot, también con la web arrancada:
+
+```powershell
+node herramientas/probar-bot.mjs
+```
+
+## Cómo se evita pasarse del aforo
+
+La reserva no la hace la web con un «miro cuántas plazas quedan y, si hay, guardo». Entre el mirar y el guardar se podría colar otra persona. La hace una función de la base de datos (`reservar`, en `supabase/migrations/`) que bloquea la fila de la sesión con `for update`, cuenta las plazas y guarda la reserva, todo en un solo paso. Quien llega a la vez espera su turno y se encuentra la clase ya completa.
+
+## Pagos con Stripe
+
+### Prepararlo (una sola vez)
+
+1. Crea una cuenta en [stripe.com](https://stripe.com). No hace falta activarla: el modo prueba funciona desde el primer momento y no mueve dinero real.
+2. En [dashboard.stripe.com/test/apikeys](https://dashboard.stripe.com/test/apikeys) copia la **clave secreta** (empieza por `sk_test_`, no la `pk_test_`) y pégala en `.env.local` detrás de `STRIPE_SECRET_KEY=`.
+3. En `STRIPE_WEBHOOK_SECRET=` pon cualquier texto largo que empiece por `whsec_`. En tu ordenador solo lo usa la prueba automática.
+4. Ejecuta `node herramientas/stripe-preparar.mjs`. Crea en Stripe un producto por cada plan y configura el portal del cliente. Se puede repetir sin duplicar nada; si cambias el precio de un plan, vuelve a ejecutarlo.
+
+### Probarlo a mano
+
+En «Mi plan», pulsa «Suscribirme» y paga con una tarjeta de prueba, con cualquier fecha futura y cualquier CVC:
+
+| Tarjeta | Qué pasa |
+|---|---|
+| `4242 4242 4242 4242` | El pago funciona. |
+| `4000 0000 0000 0002` | La tarjeta se rechaza. |
+| `4000 0025 0000 3155` | Pide la confirmación del banco (3D Secure). |
+
+### Cómo funciona
+
+- La web nunca ve la tarjeta. El socio paga en una página de Stripe (Checkout) y gestiona su suscripción en otra (el portal del cliente).
+- Stripe es quien manda. La base de datos solo guarda una copia de la suscripción y de los pagos, y esa copia solo la puede escribir el servidor, con la función `sincronizar_suscripcion`. Un socio no puede regalarse un plan aunque se salte la web.
+- La copia se actualiza por dos caminos: cuando el socio vuelve de Stripe (`/api/stripe/retorno`) y cuando Stripe avisa por su cuenta (`/api/stripe/webhook`), por ejemplo en la renovación de cada mes o si falla una tarjeta.
+- Cada aviso lleva una firma, y los que no la traen bien se rechazan. Ante un aviso, la web no se fía de lo que trae: vuelve a preguntar a Stripe cómo está la suscripción. Así da igual que los avisos lleguen repetidos o desordenados.
+
+### Al publicarlo en internet
+
+En tu ordenador los avisos de Stripe no llegan, porque Stripe no puede llamar a `localhost`; por eso existe el camino de vuelta. En una web publicada hay que:
+
+1. En Stripe → Desarrolladores → Webhooks, añadir la dirección `https://tu-dominio/api/stripe/webhook` con estos eventos: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` e `invoice.payment_failed`.
+2. Copiar el secreto que da Stripe para esa dirección (`whsec_...`) en la variable `STRIPE_WEBHOOK_SECRET` del servidor.
+3. Para cobrar de verdad, activar la cuenta de Stripe y cambiar la clave de pruebas por la real (`sk_live_`).
+
+## Conexión con el bot de WhatsApp
+
+El bot es otra aplicación (`Desktop\Freelance\plantillas\whatsapp-bot`). No entra en la base de datos: llama a esta web y se identifica con una clave que solo conocen los dos. Es la forma habitual de conectar dos sistemas.
+
+### Prepararlo
+
+1. En `.env.local` de esta web, pon una clave larga y al azar en `BOT_API_KEY` (mínimo 24 caracteres).
+2. En `.env.local` del bot, pon `FORJA_API_URL=http://localhost:3000` y esa misma clave en `FORJA_API_KEY`.
+3. Arranca las dos: esta web con `npm run dev` (puerto 3000) y el bot con `npm run dev -- -p 3001`.
+4. Abre http://localhost:3001 y reserva una clase en el simulador. Aparecerá en la lista de asistentes de esa clase y en «Estadísticas».
+
+### Las llamadas que acepta
+
+Todas van a `/api/bot/reservas` con la cabecera `Authorization: Bearer <clave>`.
+
+| Llamada | Para qué | Datos |
+|---|---|---|
+| `GET` | Próximas reservas de quien escribe | `canal`, `contacto` |
+| `POST` | Reservar | `canal`, `contacto`, `nombre`, `fecha`, `hora`, `clase` |
+| `DELETE` | Cancelar | `canal`, `contacto`, `sesion` |
+
+La respuesta trae un código: `ok`, `completa`, `ya_reservada`, `prueba_usada`, `plan_sin_clases`, `no_activo`, `no_existe`... El bot lo traduce a un mensaje.
+
+### Cómo funciona
+
+- **Una sola regla, dos puertas.** La reserva de un socio la hace la misma función de la base de datos (`reservar_socio`) venga de la web o del bot. Por eso el aforo y las normas no pueden ser distintos en un sitio y en otro.
+- **Quién es socio.** En WhatsApp el teléfono lo garantiza Meta. Si coincide con el de la ficha de un socio, la reserva va a su cuenta. Los teléfonos se comparan solo por sus cifras, así que da igual que estén escritos con espacios o con +34. Si el mismo número está en dos fichas, no se asigna a ninguna.
+- **Quién no es socio.** Reserva una clase de prueba (tabla `pruebas`), una por persona. Ocupa plaza como cualquier otra reserva.
+- **El simulador web del bot** siempre reserva como clase de prueba: desde una página pública nadie puede hacerse pasar por un socio.
+- **Lo que no puede hacer nadie más.** Las funciones del bot solo las puede llamar el servidor con la clave secreta de Supabase; un socio con su sesión no puede usarlas ni ver las clases de prueba.
+
+## Estadísticas
+
+La página «Estadísticas» (solo para el equipo) no descarga las tablas para sumarlas: llama a la función `estadisticas_panel` de la base de datos, que hace las cuentas y devuelve solo los totales.
+
+Los gráficos están hechos con HTML y CSS, sin librerías. Al pasar el ratón o al llegar con el teclado sale el dato exacto, y debajo de cada uno están los mismos datos en una tabla. Los dos colores de las series se han comprobado para que se distingan también con daltonismo.
+
+Para tener algo que ver, `node herramientas/socios-ejemplo.mjs` crea cuatro semanas de clases ya dadas con sus reservas y unas cuantas clases de prueba.
+
+## Nota sobre Next.js 16
+
+Esta versión cambia cosas respecto a las anteriores (por ejemplo, `middleware.ts` ahora es `proxy.ts`, y las páginas que leen la sesión van dentro de `<Suspense>`). Antes de tocar algo que no conozcas, mira la guía en `node_modules/next/dist/docs/`.

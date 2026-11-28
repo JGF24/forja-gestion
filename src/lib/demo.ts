@@ -1,5 +1,4 @@
 import "server-only";
-import { servicioConfigurado } from "./supabase/servicio";
 
 /**
  * Demo pública: quien visita la web puede entrar con una cuenta de demostración
@@ -15,6 +14,7 @@ export const CUENTAS_DEMO = {
 
 export type CuentaDemo = keyof typeof CUENTAS_DEMO;
 
+/** Solo decide si se enseñan los botones; no mira ninguna clave, para poder compilar sin secretos. */
 export function demoActiva(): boolean {
-  return process.env.DEMO_PUBLICA === "si" && servicioConfigurado();
+  return process.env.DEMO_PUBLICA === "si";
 }

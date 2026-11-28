@@ -4,6 +4,8 @@ Aplicación web completa para un gimnasio (Forja Gym, negocio ficticio): área d
 
 Es el proyecto para aprender lo que piden los encargos grandes: inicio de sesión, permisos, base de datos, panel de administración y pagos.
 
+**Demo pública:** https://forja-gestion.julian-dev-es.workers.dev · se entra sin registro, como socio o como entrenador, y todos los datos son inventados.
+
 ## Qué hace (las 4 fases)
 
 - **Registro e inicio de sesión** con email y contraseña.
@@ -48,6 +50,10 @@ Es el proyecto para aprender lo que piden los encargos grandes: inicio de sesió
 | `herramientas/stripe-preparar.mjs` | Crea los planes y el portal del cliente en Stripe y los conecta con la base de datos. |
 | `herramientas/probar-pagos.mjs` | Prueba los pagos de punta a punta con tarjetas de prueba (23 comprobaciones). |
 | `herramientas/probar-bot.mjs` | Prueba la conexión con el bot haciendo sus mismas llamadas (30 comprobaciones). |
+| `herramientas/publicar-cloudflare.mjs` | Compila y publica la web en Cloudflare sin meter las claves en el paquete. |
+| `herramientas/stripe-webhook.mjs` | Crea en Stripe el aviso que apunta a la web publicada. |
+| `herramientas/probar-demo.mjs` | Comprueba que las cuentas de demostración entran sin contraseña y no ven datos reales (27 comprobaciones). |
+| `src/lib/demo.ts` | Las cuentas de demostración y el interruptor de la demo pública. |
 
 Tecnologías: Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS 4, Supabase (PostgreSQL y autenticación), Stripe y Zod.
 
@@ -171,6 +177,54 @@ La página «Estadísticas» (solo para el equipo) no descarga las tablas para s
 Los gráficos están hechos con HTML y CSS, sin librerías. Al pasar el ratón o al llegar con el teclado sale el dato exacto, y debajo de cada uno están los mismos datos en una tabla. Los dos colores de las series se han comprobado para que se distingan también con daltonismo.
 
 Para tener algo que ver, `node herramientas/socios-ejemplo.mjs` crea cuatro semanas de clases ya dadas con sus reservas y unas cuantas clases de prueba.
+
+## Demo pública
+
+La web publicada deja entrar sin registrarse, con dos botones del login: «Entrar como socio» y «Entrar como entrenador». Se activa con `DEMO_PUBLICA=si`.
+
+Abrir una aplicación al público obliga a pensar tres cosas que en local no importan:
+
+- **Sin contraseña que se pueda cambiar.** Las cuentas de demostración no tienen contraseña conocida. Al pulsar el botón, el servidor pide a Supabase un enlace de acceso de un solo uso con la clave secreta y lo canjea él mismo; el visitante solo recibe la sesión abierta. Si hubiera una contraseña pública, el primer gracioso la cambiaría y dejaría fuera a los demás.
+- **Solo datos inventados.** Los perfiles y las clases de prueba tienen una marca `demo`. Las reglas de la base de datos hacen que una cuenta de demostración del equipo solo vea filas con esa marca: nunca el perfil, las reservas ni los pagos de una persona real, aunque llame a la base de datos por su cuenta. El equipo de verdad lo sigue viendo todo.
+- **Que no se estropee ni envejezca.** Una cuenta de demostración no puede cambiar sus datos. Y cada noche la función `demo_mantener` (programada con pg_cron) cancela las reservas que dejaron los visitantes, hace que los socios de ejemplo reserven las clases del día siguiente y, algunas noches, apunta una clase de prueba. Sin eso los gráficos se quedarían vacíos a las dos semanas.
+
+Las cuentas las crea `node herramientas/socios-ejemplo.mjs`, y todo esto se comprueba con la web arrancada:
+
+```powershell
+node herramientas/probar-demo.mjs
+```
+
+Registrarse con un email propio no funciona en la demo: el correo de Supabase sin configurar solo envía a los miembros del proyecto. Para un cliente real se conecta un servicio de correo (Resend, por ejemplo) en Supabase → Authentication → SMTP.
+
+## Publicación
+
+- **Código:** repositorio privado en GitHub.
+- **Web:** Cloudflare Workers, con el adaptador OpenNext (`@opennextjs/cloudflare`). La configuración está en `wrangler.jsonc` y `open-next.config.ts`. Entra en el plan gratuito.
+- **Avisos de Stripe:** `node herramientas/stripe-webhook.mjs https://la-direccion` crea en Stripe el aviso que apunta a la web publicada y guarda su secreto en `.env.local` (`STRIPE_WEBHOOK_SECRET_PRODUCCION`).
+
+Para publicar una versión nueva, desde la carpeta del proyecto:
+
+```powershell
+git add -A
+git commit -m "Qué has cambiado"
+git push
+node herramientas/publicar-cloudflare.mjs
+```
+
+### Las claves no viajan dentro del código
+
+El adaptador de Cloudflare mete en el paquete todo lo que encuentra en los archivos `.env`. Si se compilara con `.env.local` a la vista, las claves secretas irían dentro del código publicado. Por eso `publicar-cloudflare.mjs` aparta `.env.local` mientras compila, deja solo los valores públicos y, antes de subir nada, comprueba que en el paquete no se ha colado el nombre de ninguna clave. Las claves secretas se mandan después como «secretos» de Cloudflare, que se guardan cifrados.
+
+### Lo que hay que saber de Cloudflare con Next.js
+
+- Al compilar salen dos avisos: el filtro de sesión (`proxy.ts`) y los «Cache Components» tienen soporte experimental en Cloudflare. Con esta aplicación funcionan: se comprobó pasando todas las pruebas (`probar-demo`, `probar-bot`, `probar-pagos`) contra la web publicada, con `WEB_URL=https://la-direccion` delante.
+- El adaptador avisa de que en Windows no garantiza el resultado. Aquí compila y funciona; si un día falla, la alternativa es compilar desde WSL.
+- Antes de subir a una versión nueva de Next.js, conviene mirar que el adaptador ya la admite.
+- La otra opción habitual es Vercel, que es quien hace Next.js y lo soporta todo sin adaptador. No se usó porque en noviembre de 2026 las cuentas nuevas no podían crear el plan gratuito.
+
+### Un fallo que solo apareció al publicar
+
+En local Stripe no puede mandar avisos, así que las pruebas los imitaban de uno en uno. Con la web publicada, Stripe manda varios casi a la vez, y dos que se atienden al mismo tiempo pueden cruzarse: el que leyó antes escribe después y deja guardado un estado viejo (por ejemplo, un plan que ya estaba cancelado). Se corrigió en `sincronizarSuscripcion`: después de escribir vuelve a preguntar a Stripe y, si ya dice otra cosa, repite.
 
 ## Nota sobre Next.js 16
 

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import { CUENTAS_DEMO, demoActiva } from "@/lib/demo";
 import { supabaseConfigurado } from "@/lib/supabase/config";
-import { crearClienteServicio } from "@/lib/supabase/servicio";
+import { crearClienteServicio, servicioConfigurado } from "@/lib/supabase/servicio";
 import type { EstadoFormulario } from "@/lib/tipos";
 import { erroresPorCampo, esquemaLogin, esquemaRegistro } from "@/lib/validacion";
 
@@ -89,7 +89,7 @@ export async function registrarse(_previo: EstadoFormulario, datos: FormData): P
  */
 export async function entrarDemo(_previo: EstadoFormulario, datos: FormData): Promise<EstadoFormulario> {
   const FALLO: EstadoFormulario = { mensaje: "No se ha podido abrir la demostración. Inténtalo de nuevo en un momento." };
-  if (!demoActiva()) return FALLO;
+  if (!demoActiva() || !servicioConfigurado()) return FALLO;
 
   const email = datos.get("cuenta") === "entrenador" ? CUENTAS_DEMO.entrenador : CUENTAS_DEMO.socio;
   const servicio = crearClienteServicio();

@@ -43,24 +43,38 @@ export async function obtenerOCrearCliente(usuario: { id: string; email: string;
   return cliente.id;
 }
 
+/** Lo que importa de una suscripción, en una línea, para saber si ha cambiado. */
+const huella = (s: Stripe.Subscription): string =>
+  [s.status, s.items.data[0]?.price.id, s.items.data[0]?.current_period_end, s.cancel_at_period_end, s.cancel_at].join("|");
+
 /** Copia a la base de datos el estado actual de una suscripción de Stripe. */
 export async function sincronizarSuscripcion(suscripcionId: string): Promise<boolean> {
   // Se le pregunta siempre a Stripe el estado de ahora mismo: así da igual en
   // qué orden lleguen los avisos.
-  const suscripcion = await stripe().subscriptions.retrieve(suscripcionId);
+  let suscripcion = await stripe().subscriptions.retrieve(suscripcionId);
   const socio = await socioDeCliente(idDe(suscripcion.customer), suscripcion.metadata?.socio_id);
   if (!socio) return false;
 
-  const linea = suscripcion.items.data[0];
-  const { error } = await crearClienteServicio().rpc("sincronizar_suscripcion", {
-    p_socio: socio,
-    p_suscripcion: suscripcion.id,
-    p_precio: linea?.price.id ?? "",
-    p_estado: suscripcion.status,
-    p_periodo_fin: fechaDe(linea?.current_period_end),
-    p_cancela_al_final: suscripcion.cancel_at_period_end || Boolean(suscripcion.cancel_at),
-  });
-  if (error) throw error;
+  // Stripe puede mandar dos avisos casi a la vez (por ejemplo «cambiada» y
+  // «terminada»). Si los dos se atienden al mismo tiempo, el que leyó antes
+  // puede escribir después y dejar guardado un estado viejo. Por eso, después
+  // de escribir se vuelve a preguntar: si Stripe ya dice otra cosa, se repite.
+  for (let intento = 0; intento < 3; intento += 1) {
+    const linea = suscripcion.items.data[0];
+    const { error } = await crearClienteServicio().rpc("sincronizar_suscripcion", {
+      p_socio: socio,
+      p_suscripcion: suscripcion.id,
+      p_precio: linea?.price.id ?? "",
+      p_estado: suscripcion.status,
+      p_periodo_fin: fechaDe(linea?.current_period_end),
+      p_cancela_al_final: suscripcion.cancel_at_period_end || Boolean(suscripcion.cancel_at),
+    });
+    if (error) throw error;
+
+    const ahora = await stripe().subscriptions.retrieve(suscripcionId);
+    if (huella(ahora) === huella(suscripcion)) break;
+    suscripcion = ahora;
+  }
   return true;
 }
 

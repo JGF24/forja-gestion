@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Lo que genera el adaptador de Cloudflare:
+    ".open-next/**",
+    ".wrangler/**",
   ]),
 ]);
 

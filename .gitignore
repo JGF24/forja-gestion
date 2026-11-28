@@ -44,3 +44,8 @@ next-env.d.ts
 # supabase (archivos temporales de la CLI)
 supabase/.temp/
 supabase/.branches/
+
+# cloudflare
+.open-next/
+.wrangler/
+.dev.vars

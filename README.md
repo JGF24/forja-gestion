@@ -56,7 +56,7 @@ Es el proyecto para aprender lo que piden los encargos grandes: inicio de sesió
 | `herramientas/probar-bot.mjs` | Prueba la conexión con el bot haciendo sus mismas llamadas (30 comprobaciones). |
 | `herramientas/publicar-cloudflare.mjs` | Compila y publica la web en Cloudflare sin meter las claves en el paquete. |
 | `herramientas/stripe-webhook.mjs` | Crea en Stripe el aviso que apunta a la web publicada. |
-| `herramientas/probar-demo.mjs` | Comprueba que las cuentas de demostración entran sin contraseña y no ven datos reales (27 comprobaciones). |
+| `herramientas/probar-demo.mjs` | Comprueba que las cuentas de demostración entran sin contraseña y no ven datos reales (33 comprobaciones). |
 | `src/lib/demo.ts` | Las cuentas de demostración y el interruptor de la demo pública. |
 
 Tecnologías: Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS 4, Supabase (PostgreSQL y autenticación), Stripe y Zod.
@@ -199,6 +199,10 @@ Los socios tienen también una app (`Desktop\Proyectos\forja-app`). Lee y reserv
 - **El mismo código de pago.** La web y la app crean el pago con las mismas funciones (`enlaceDePago` y `enlaceDelPortal`, en `src/lib/pagos.ts`); solo cambia a dónde se vuelve al terminar.
 
 Se prueban con la web arrancada: `node herramientas/probar-app-api.mjs`.
+
+### La cuenta de la demo se limpia sola
+
+La cuenta de socio de la demo la usa cualquiera. Si un visitante prueba el pago y elige el plan Básico (sin clases), el siguiente no podría reservar. Por eso, al entrar alguien en la demo, si la suscripción de prueba lleva más de media hora sin tocarse, se cancela en Stripe y la cuenta vuelve a su estado inicial: plan Premium, sin suscripción y sin pagos (`src/lib/demo-reinicio.ts` y la función `demo_reiniciar_socio` de la base de datos).
 
 ## Demo pública
 

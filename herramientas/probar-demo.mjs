@@ -158,7 +158,77 @@ try {
   comprobar("«Entrar como socio» abre sesión y lleva al panel", comoSocio.status === 303 && comoSocio.destino.endsWith("/panel"), `${comoSocio.status} ${comoSocio.destino}`);
   const vetado = await verPagina("/panel/socios", comoSocio.cookies);
   comprobar("el socio de demostración no entra en la página de socios", vetado.status !== 200 || !vetado.texto.includes("Ana López"));
+
+  // Si un visitante prueba el pago, la cuenta de socio se queda con esa
+  // suscripción. Tiene que volver sola a su estado inicial (plan Premium, sin
+  // suscripción y sin pagos) para que el siguiente pueda reservar.
+  console.log("\nLa cuenta de socio vuelve a su estado inicial");
+  const { data: planes } = await servicio.from("planes").select("id, nombre, stripe_price_id");
+  const basico = planes.find((plan) => plan.nombre === "Básico");
+  const premium = planes.find((plan) => plan.nombre === "Premium");
+  const { data: socioDemo } = await servicio.from("perfiles").select("id").eq("email", "socio@acceso.forjagym.test").single();
+  const estado = async () => {
+    const { data: perfil } = await servicio.from("perfiles").select("plan_id").eq("id", socioDemo.id).single();
+    const { data: filas } = await servicio.from("suscripciones").select("socio_id").eq("socio_id", socioDemo.id);
+    const { count } = await servicio.from("pagos").select("id", { count: "exact", head: true }).eq("socio_id", socioDemo.id);
+    return { plan: perfil.plan_id, suscripciones: filas.length, pagos: count };
+  };
+  // Como si alguien se hubiera suscrito al plan sin clases (la suscripción no existe en Stripe).
+  const suscribir = async (haceMinutos) => {
+    await servicio.from("suscripciones").upsert({
+      socio_id: socioDemo.id,
+      stripe_subscription_id: "sub_prueba_reinicio",
+      plan_id: basico.id,
+      estado: "active",
+      cancela_al_final: false,
+      actualizada: new Date(Date.now() - haceMinutos * 60_000).toISOString(),
+    });
+    await servicio.from("pagos").upsert(
+      { socio_id: socioDemo.id, stripe_invoice_id: "in_prueba_reinicio", importe: 29, estado: "paid", fecha: new Date().toISOString() },
+      { onConflict: "stripe_invoice_id" },
+    );
+    await servicio.from("perfiles").update({ plan_id: basico.id }).eq("id", socioDemo.id);
+  };
+  const entrarComoLaApp = () => fetch(`${WEB}/api/demo/sesion`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cuenta: "socio" }) });
+
+  await suscribir(5);
+  await entrarComoLaApp();
+  let ahora = await estado();
+  comprobar("una suscripción recién hecha no se toca (alguien la está probando)", ahora.plan === basico.id && ahora.suscripciones === 1, JSON.stringify(ahora));
+
+  await suscribir(45);
+  await entrarPorLaWeb("entrenador");
+  ahora = await estado();
+  comprobar("entrar como entrenador no la reinicia", ahora.plan === basico.id && ahora.suscripciones === 1, JSON.stringify(ahora));
+
+  await entrarComoLaApp();
+  ahora = await estado();
+  comprobar("pasada media hora, al entrar desde la app vuelve a Premium, sin suscripción ni pagos", ahora.plan === premium.id && ahora.suscripciones === 0 && ahora.pagos === 0, JSON.stringify(ahora));
+
+  await suscribir(45);
+  await entrarPorLaWeb("socio");
+  ahora = await estado();
+  comprobar("y lo mismo al entrar desde la web", ahora.plan === premium.id && ahora.suscripciones === 0 && ahora.pagos === 0, JSON.stringify(ahora));
+
+  // El otro camino: el aviso de Stripe de que la suscripción ha terminado.
+  const aviso = (estadoDeStripe) =>
+    servicio.rpc("sincronizar_suscripcion", {
+      p_socio: socioDemo.id,
+      p_suscripcion: "sub_prueba_reinicio",
+      p_precio: basico.stripe_price_id,
+      p_estado: estadoDeStripe,
+      p_periodo_fin: new Date(Date.now() + 30 * DIA).toISOString(),
+      p_cancela_al_final: false,
+    });
+  await aviso("active");
+  ahora = await estado();
+  comprobar("cuando Stripe avisa de una suscripción en marcha, la cuenta pasa a ese plan", ahora.plan === basico.id && ahora.suscripciones === 1, JSON.stringify(ahora));
+  await aviso("canceled");
+  ahora = await estado();
+  comprobar("cuando Stripe avisa de que ha terminado, vuelve a Premium y sin suscripción", ahora.plan === premium.id && ahora.suscripciones === 0, JSON.stringify(ahora));
 } finally {
+  // Pase lo que pase, la cuenta de socio de la demo se queda en su estado inicial.
+  await servicio.rpc("demo_reiniciar_socio");
   await limpiar();
 }
 

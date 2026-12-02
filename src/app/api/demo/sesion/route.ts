@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { CUENTAS_DEMO, demoActiva } from "@/lib/demo";
+import { reiniciarDemoSiToca } from "@/lib/demo-reinicio";
 import { SUPABASE_CLAVE, SUPABASE_URL } from "@/lib/supabase/config";
 import { crearClienteServicio, servicioConfigurado } from "@/lib/supabase/servicio";
 
@@ -38,6 +39,9 @@ export async function POST(request: NextRequest) {
   if (!revisado.success) {
     return NextResponse.json({ error: "Datos no válidos." }, { status: 400, headers: CORS });
   }
+
+  // Si un visitante anterior dejó la cuenta con una suscripción de prueba, se limpia.
+  if (revisado.data.cuenta === "socio") await reiniciarDemoSiToca();
 
   const email = CUENTAS_DEMO[revisado.data.cuenta];
   const servicio = crearClienteServicio();

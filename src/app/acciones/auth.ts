@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import { CUENTAS_DEMO, demoActiva } from "@/lib/demo";
+import { reiniciarDemoSiToca } from "@/lib/demo-reinicio";
 import { supabaseConfigurado } from "@/lib/supabase/config";
 import { crearClienteServicio, servicioConfigurado } from "@/lib/supabase/servicio";
 import type { EstadoFormulario } from "@/lib/tipos";
@@ -92,6 +93,8 @@ export async function entrarDemo(_previo: EstadoFormulario, datos: FormData): Pr
   if (!demoActiva() || !servicioConfigurado()) return FALLO;
 
   const email = datos.get("cuenta") === "entrenador" ? CUENTAS_DEMO.entrenador : CUENTAS_DEMO.socio;
+  // Si un visitante anterior dejó la cuenta con una suscripción de prueba, se limpia.
+  if (email === CUENTAS_DEMO.socio) await reiniciarDemoSiToca();
   const servicio = crearClienteServicio();
   const supabase = await crearClienteServidor();
 

@@ -1,6 +1,6 @@
 import "server-only";
 import type Stripe from "stripe";
-import { EN_MARCHA, stripe } from "./stripe";
+import { EN_MARCHA, pagosConfigurados, stripe } from "./stripe";
 import { crearClienteServicio } from "./supabase/servicio";
 
 /**
@@ -41,6 +41,89 @@ export async function obtenerOCrearCliente(usuario: { id: string; email: string;
   const { error } = await servicio.from("perfiles").update({ stripe_customer_id: cliente.id }).eq("id", usuario.id);
   if (error) throw error;
   return cliente.id;
+}
+
+/** Un enlace de Stripe al que mandar al socio, o el motivo por el que no se puede. */
+export type Enlace = { url: string } | { error: string; codigo: "sin_configurar" | "plan" | "ya_suscrito" | "sin_cliente" | "stripe" };
+
+const SIN_CONFIGURAR: Enlace = { codigo: "sin_configurar", error: "Los pagos todavía no están configurados. Faltan las claves de Stripe en .env.local." };
+const FALLO_DE_STRIPE: Enlace = { codigo: "stripe", error: "No se ha podido conectar con el sistema de pagos. Inténtalo de nuevo." };
+
+/**
+ * Crea en Stripe la página de pago para suscribirse a un plan y devuelve su dirección.
+ * La usan la web (con un formulario) y la app del móvil (con su API): cambia solo
+ * a dónde vuelve el socio al terminar.
+ *
+ * Quien llama tiene que haber comprobado ya quién es «usuario».
+ */
+export async function enlaceDePago(
+  usuario: { id: string; email: string; nombre: string },
+  planId: number,
+  vuelta: { pagado: string; cancelado: string },
+): Promise<Enlace> {
+  if (!pagosConfigurados()) return SIN_CONFIGURAR;
+
+  const servicio = crearClienteServicio();
+  const [{ data: plan }, { data: actual }] = await Promise.all([
+    servicio.from("planes").select("id, nombre, stripe_price_id").eq("id", planId).eq("activo", true).maybeSingle(),
+    servicio.from("suscripciones").select("estado").eq("socio_id", usuario.id).maybeSingle(),
+  ]);
+  if (!plan) return { codigo: "plan", error: "Ese plan no existe." };
+  if (!plan.stripe_price_id) return { codigo: "plan", error: "Ese plan todavía no se puede pagar por aquí." };
+  // Nunca dos suscripciones a la vez: quien ya tiene una la cambia desde «Gestionar suscripción».
+  if (actual && EN_MARCHA.includes(actual.estado)) {
+    return { codigo: "ya_suscrito", error: "Ya tienes una suscripción. Usa «Gestionar suscripción» para cambiar de plan." };
+  }
+
+  try {
+    const cliente = await obtenerOCrearCliente(usuario);
+    const pago = await stripe().checkout.sessions.create({
+      mode: "subscription",
+      customer: cliente,
+      client_reference_id: usuario.id,
+      line_items: [{ price: plan.stripe_price_id as string, quantity: 1 }],
+      subscription_data: { metadata: { socio_id: usuario.id } },
+      locale: "es",
+      success_url: vuelta.pagado,
+      cancel_url: vuelta.cancelado,
+    });
+    return pago.url ? { url: pago.url } : FALLO_DE_STRIPE;
+  } catch (error) {
+    console.error("Stripe (pago):", error);
+    return FALLO_DE_STRIPE;
+  }
+}
+
+/** Dirección del portal de Stripe del socio: cambiar de plan, de tarjeta o cancelar. */
+export async function enlaceDelPortal(usuarioId: string, volverA: string): Promise<Enlace> {
+  if (!pagosConfigurados()) return SIN_CONFIGURAR;
+
+  const { data: perfil } = await crearClienteServicio().from("perfiles").select("stripe_customer_id").eq("id", usuarioId).single();
+  if (!perfil?.stripe_customer_id) return { codigo: "sin_cliente", error: "Todavía no tienes ninguna suscripción que gestionar." };
+
+  try {
+    // La configuración del portal la crea herramientas/stripe-preparar.mjs.
+    const configuraciones = await stripe().billingPortal.configurations.list({ active: true, limit: 20 });
+    const propia = configuraciones.data.find((c) => c.metadata?.app === "forja-gestion");
+    const portal = await stripe().billingPortal.sessions.create({
+      customer: perfil.stripe_customer_id as string,
+      configuration: propia?.id,
+      locale: "es",
+      return_url: volverA,
+    });
+    return portal.url ? { url: portal.url } : FALLO_DE_STRIPE;
+  } catch (error) {
+    console.error("Stripe (portal):", error);
+    return FALLO_DE_STRIPE;
+  }
+}
+
+/** Pone al día todo lo del socio preguntándole a Stripe. Devuelve false si aún no es cliente. */
+export async function sincronizarSocio(usuarioId: string): Promise<boolean> {
+  const { data: perfil } = await crearClienteServicio().from("perfiles").select("stripe_customer_id").eq("id", usuarioId).single();
+  if (!perfil?.stripe_customer_id) return false;
+  await sincronizarCliente(perfil.stripe_customer_id as string);
+  return true;
 }
 
 /** Lo que importa de una suscripción, en una línea, para saber si ha cambiado. */

@@ -37,6 +37,9 @@ Es el proyecto para aprender lo que piden los encargos grandes: inicio de sesió
 | `src/lib/stripe.ts` | La conexión con Stripe y si los pagos están configurados. |
 | `src/lib/pagos.ts` | Copia en la base de datos lo que dice Stripe: suscripciones y pagos. |
 | `src/app/api/stripe/` | `webhook` recibe los avisos de Stripe; `retorno` es adonde vuelve el socio después de pagar. |
+| `src/lib/app.ts` | Lo común de las puertas de la app del móvil: quién llama (por su llave de acceso) y a dónde puede volver. |
+| `src/app/api/app/` | Las puertas de la app del móvil: `pago`, `portal`, `sincronizar` y `vuelta`. |
+| `src/app/api/demo/sesion/` | Entrega a la app la sesión de la cuenta de demostración. |
 | `src/lib/bot.ts` | La clave del bot y qué datos se le aceptan. |
 | `src/app/api/bot/reservas/` | La puerta por la que el bot de WhatsApp reserva, lista y cancela. |
 | `src/lib/validacion.ts` | Qué datos se aceptan en cada formulario. |
@@ -49,6 +52,7 @@ Es el proyecto para aprender lo que piden los encargos grandes: inicio de sesió
 | `herramientas/probar-reservas.mjs` | Comprueba las reglas de las reservas contra la base de datos real (19 comprobaciones). |
 | `herramientas/stripe-preparar.mjs` | Crea los planes y el portal del cliente en Stripe y los conecta con la base de datos. |
 | `herramientas/probar-pagos.mjs` | Prueba los pagos de punta a punta con tarjetas de prueba (23 comprobaciones). |
+| `herramientas/probar-app-api.mjs` | Prueba las puertas de la app del móvil, con un pago de prueba de verdad (22 comprobaciones). |
 | `herramientas/probar-bot.mjs` | Prueba la conexión con el bot haciendo sus mismas llamadas (30 comprobaciones). |
 | `herramientas/publicar-cloudflare.mjs` | Compila y publica la web en Cloudflare sin meter las claves en el paquete. |
 | `herramientas/stripe-webhook.mjs` | Crea en Stripe el aviso que apunta a la web publicada. |
@@ -177,6 +181,24 @@ La página «Estadísticas» (solo para el equipo) no descarga las tablas para s
 Los gráficos están hechos con HTML y CSS, sin librerías. Al pasar el ratón o al llegar con el teclado sale el dato exacto, y debajo de cada uno están los mismos datos en una tabla. Los dos colores de las series se han comprobado para que se distingan también con daltonismo.
 
 Para tener algo que ver, `node herramientas/socios-ejemplo.mjs` crea cuatro semanas de clases ya dadas con sus reservas y unas cuantas clases de prueba.
+
+## La app del móvil
+
+Los socios tienen también una app (`Desktop\Proyectos\forja-app`). Lee y reserva directamente en la base de datos, con las mismas reglas que la web. Para lo que necesita un servidor, llama a estas puertas:
+
+| Puerta | Para qué |
+|---|---|
+| `POST /api/demo/sesion` | Entrar con la cuenta de demostración (solo con la demo activa). |
+| `POST /api/app/pago` | Pedir la página de pago de Stripe para suscribirse a un plan. |
+| `POST /api/app/portal` | Pedir el portal de Stripe (cambiar de plan o de tarjeta, cancelar). |
+| `POST /api/app/sincronizar` | Poner al día la suscripción al volver de Stripe. |
+| `GET /api/app/vuelta` | Reenviar a la app al volver de Stripe. |
+
+- **Sin cookies.** La app manda en cada llamada su llave de acceso de Supabase (cabecera `Authorization`), y `src/lib/app.ts` comprueba con Supabase que es buena y de quién es.
+- **Volver solo a la app.** La dirección de vuelta tiene que ser de la app (`forjaapp://`, Expo Go, `localhost` o las que se pongan en `APP_WEB_ORIGENES`). Sin esa comprobación, alguien podría usar esta web para mandar a la gente a una página suya.
+- **El mismo código de pago.** La web y la app crean el pago con las mismas funciones (`enlaceDePago` y `enlaceDelPortal`, en `src/lib/pagos.ts`); solo cambia a dónde se vuelve al terminar.
+
+Se prueban con la web arrancada: `node herramientas/probar-app-api.mjs`.
 
 ## Demo pública
 

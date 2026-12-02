@@ -59,7 +59,11 @@ if (habiaProduccion) throw new Error("Ya existe un .env.production: quítalo ant
 
 renameSync(LOCAL, APARTE);
 try {
-  writeFileSync(PRODUCCION, [...PUBLICAS.map((nombre) => `${nombre}=${entorno[nombre]}`), "DEMO_PUBLICA=si", ""].join("\n"));
+  // Valores que no son secretos y que la web necesita en marcha.
+  const ajustes = ["DEMO_PUBLICA=si"];
+  // La dirección de la demo web de la app del móvil: a dónde se puede volver después de pagar.
+  if (entorno.APP_WEB_ORIGENES) ajustes.push(`APP_WEB_ORIGENES=${entorno.APP_WEB_ORIGENES}`);
+  writeFileSync(PRODUCCION, [...PUBLICAS.map((nombre) => `${nombre}=${entorno[nombre]}`), ...ajustes, ""].join("\n"));
   ejecutar("npx opennextjs-cloudflare build");
 
   // Comprobación de seguridad: en el paquete no puede haber quedado el nombre de ninguna clave secreta.

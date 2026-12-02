@@ -59,6 +59,7 @@ export default async function PaginaPlan({ searchParams }: PageProps<"/panel/pla
         <p role="note" className="mb-4 rounded-lg border border-borde bg-panel px-4 py-3 text-sm text-suave">
           <strong className="text-texto">Modo de prueba:</strong> no se cobra dinero real. Para pagar usa la tarjeta{" "}
           <code className="text-texto">4242 4242 4242 4242</code>, con cualquier fecha futura y cualquier CVC.
+          {suscripcion ? null : " Cuando te suscribas, aparecerá el botón para cambiar de plan o cancelar."}
         </p>
       ) : null}
 

@@ -25,15 +25,32 @@ const PLANES_DE_EJEMPLO: Plan[] = [
 ];
 
 /**
- * Planes del gimnasio. Son datos públicos e iguales para todos, así que se
- * guardan en caché una hora: la portada carga al instante sin ir a la base
- * de datos en cada visita.
+ * Planes activos. Lo usa el panel, que ya depende de la sesión: consulta la
+ * base en cada visita y no pasa por la caché de Cloudflare (es de solo lectura).
  */
 export async function obtenerPlanes(): Promise<Plan[]> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag("planes");
+  return consultarPlanes();
+}
 
+/**
+ * Los mismos planes, dejados escritos en la portada al compilar.
+ *
+ * No pueden caducar por tiempo. En Cloudflare la caché incremental es de solo
+ * lectura (los archivos estáticos; sin R2 ni Durable Objects). Con una caducidad
+ * —antes, `cacheLife("hours")`, que revalida a la hora y expira al día— `/` se
+ * sirve bien hasta que esa entrada caduca; la siguiente visita intenta
+ * reescribir la caché, la escritura falla y la petición se queda colgada sin
+ * devolver nada. Sin caducidad, la portada responde como `/login`. Los precios
+ * nuevos entran al volver a publicar.
+ */
+export async function planesDePortada(): Promise<Plan[]> {
+  "use cache";
+  cacheLife({ revalidate: Infinity, expire: Infinity });
+  cacheTag("planes");
+  return consultarPlanes();
+}
+
+async function consultarPlanes(): Promise<Plan[]> {
   if (!supabaseConfigurado()) return PLANES_DE_EJEMPLO;
 
   // Cliente sin sesión: dentro de una función en caché no se pueden leer cookies.

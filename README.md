@@ -1,5 +1,7 @@
 # Forja Gestión
 
+> **English:** Full web app for a gym (Forja Gym, fictional): a member area and a staff panel with user accounts and three roles (member, trainer and administrator), class bookings with seat limits, monthly fees paid with Stripe, statistics, and bookings that also come in from a WhatsApp bot. Built with Next.js, TypeScript, Supabase and Stripe, and deployed on Cloudflare. Public demo with no sign-up and invented data: https://forja-gestion.julian-dev-es.workers.dev. The rest of this README is in Spanish.
+
 Aplicación web completa para un gimnasio (Forja Gym, negocio ficticio): área de socios y panel de gestión para el equipo, con usuarios, roles y base de datos.
 
 Es el proyecto para aprender lo que piden los encargos grandes: inicio de sesión, permisos, base de datos, panel de administración y pagos.

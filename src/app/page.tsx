@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { ESTILO_BOTON, Marca, Tarjeta, euros } from "@/components/ui";
-import { obtenerPlanes } from "@/lib/datos";
+import { planesDePortada } from "@/lib/datos";
 import { demoActiva } from "@/lib/demo";
 import { supabaseConfigurado } from "@/lib/supabase/config";
 
 export default async function Portada() {
-  const planes = await obtenerPlanes();
+  const planes = await planesDePortada();
   const demo = demoActiva();
 
   return (

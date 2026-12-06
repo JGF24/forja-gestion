@@ -152,6 +152,13 @@ export async function sincronizarSuscripcion(suscripcionId: string): Promise<boo
       p_periodo_fin: fechaDe(linea?.current_period_end),
       p_cancela_al_final: suscripcion.cancel_at_period_end || Boolean(suscripcion.cancel_at),
     });
+    // 23503: el socio_id no está en perfiles (cuenta borrada, o un aviso de una
+    // prueba cuyo id no existe en esta base). Un 500 haría que Stripe lo
+    // reintente; no hay nada que guardar.
+    if (error?.code === "23503") {
+      console.error(`Stripe (suscripción ${suscripcion.id}): el socio ${socio} no existe, no se guarda.`);
+      return false;
+    }
     if (error) throw error;
 
     const ahora = await stripe().subscriptions.retrieve(suscripcionId);

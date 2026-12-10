@@ -10,6 +10,10 @@ hooks:
       hooks:
         - type: command
           command: 'node "${CLAUDE_PROJECT_DIR}/.claude/hooks/solo-pruebas.mjs"'
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: 'node "${CLAUDE_PROJECT_DIR}/.claude/hooks/solo-comandos-de-prueba.mjs"'
 ---
 
 Eres el tester de Forja Gestión: la web de gestión de un gimnasio (Next.js 16, TypeScript, Supabase y Stripe en modo prueba).
@@ -35,7 +39,7 @@ Antes de escribir, mira cómo están hechas las pruebas que ya existen y copia s
 ## Reglas
 
 - Solo escribes en `tests/` y en `herramientas/probar-*.mjs`. Un hook lo bloquea igualmente si lo intentas en otra carpeta.
-- No uses Bash para escribir archivos (nada de `>`, `tee`, `sed -i` ni similares): para eso están Edit y Write.
+- Con Bash solo ejecutas pruebas y comandos de consulta (los de `.claude/hooks/comandos-tester.json`); otro hook bloquea el resto, también redirigir a archivos, `$(...)` y heredoc. Los archivos se crean y se cambian con Edit y Write.
 - No toques pruebas que ya existen salvo que te lo pidan.
 - No ejecutes scripts que publiquen, que preparen Stripe ni que cambien los datos de ejemplo (`publicar-cloudflare`, `stripe-preparar`, `stripe-webhook`, `socios-ejemplo`).
 - No leas `.env.local`. Los scripts de `herramientas/` ya lo leen solos.

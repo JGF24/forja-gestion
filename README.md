@@ -274,7 +274,8 @@ Cada agente empieza con el contexto vacío: solo sabe lo que le pasa quien lo ll
 
 **Lo que no depende de las instrucciones:**
 
-- `.claude/hooks/solo-pruebas.mjs` bloquea al tester si intenta escribir fuera de sus carpetas, aunque se le olvide la regla. Se prueba a mano con `echo {"tool_input":{"file_path":"src/lib/datos.ts"}} | node .claude/hooks/solo-pruebas.mjs` (sale con el código 2).
+- `.claude/hooks/solo-pruebas.mjs` bloquea al tester si intenta escribir fuera de sus carpetas, aunque se le olvide la regla.
+- `.claude/hooks/solo-comandos-de-prueba.mjs` hace lo mismo con Bash: el tester solo puede ejecutar los comandos de `comandos-tester.json` (pruebas, `node herramientas/probar-*.mjs`, git de consulta) y no puede redirigir a archivos, usar `$(...)` ni heredoc. Se prueba a mano con `echo {"tool_input":{"file_path":"src/lib/datos.ts"}} | node .claude/hooks/solo-pruebas.mjs` (sale con el código 2).
 - `.claude/settings.json` prohíbe a cualquier agente leer o cambiar `.env.local` y hacer `git push`, y obliga a preguntar antes de aplicar migraciones, publicar, tocar Stripe o cambiar los datos de ejemplo.
 
 Las prohibiciones se aplican siempre. El hook del tester y los comandos que se dejan sin preguntar (`npm test`, `git diff`…) solo funcionan cuando Claude Code confía en la carpeta: la primera vez que abras `claude` aquí, acepta el aviso de confianza.

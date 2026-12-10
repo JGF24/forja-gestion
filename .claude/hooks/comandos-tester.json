@@ -1,0 +1,16 @@
+{
+  "explicacion": "Comandos de Bash que puede ejecutar el agente tester de Forja Gestión. Cada uno es una expresión regular que tiene que coincidir con un trozo entero del comando (los trozos se separan por &&, ||, ; o |).",
+  "comandos": [
+    "^npm (test|t)( [^>]*)?$",
+    "^npm run (test|lint|typecheck)( [^>]*)?$",
+    "^npx vitest( [^>]*)?$",
+    "^npx tsc --noEmit( [^>]*)?$",
+    "^node herramientas/probar-[\\w-]+\\.mjs( [^>]*)?$",
+    "^git (status|diff|log|show)( [^>]*)?$",
+    "^cd [^;&|>]+$",
+    "^(ls|pwd)( [^>]*)?$",
+    "^(head|tail|wc)( -n ?\\d+| -\\d+| -[lcw])*$",
+    "^grep( [^>]*)?$",
+    "^echo( [^>]*)?$"
+  ]
+}

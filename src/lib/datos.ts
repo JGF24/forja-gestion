@@ -70,11 +70,17 @@ const CAMPOS_SOCIO =
 
 export type FiltroSocios = { busqueda?: string; estado?: string };
 
-/** Lista de socios para el equipo. La base de datos solo la devuelve a entrenadores y admin. */
-export async function listarSocios({ busqueda = "", estado = "" }: FiltroSocios): Promise<Perfil[]> {
-  const supabase = await crearClienteServidor();
-  let consulta = supabase.from("perfiles").select(CAMPOS_SOCIO).order("fecha_alta", { ascending: false }).limit(200);
+/** Lo mínimo que hace falta del constructor de consultas de Supabase para filtrar socios. */
+type ConsultaFiltrable<T> = {
+  or(filtros: string): T;
+  eq(columna: "estado", valor: Estado): T;
+};
 
+/**
+ * Los filtros de la lista de socios, compartidos por la pantalla y por la
+ * exportación para que no se separen: la misma limpieza y los mismos criterios.
+ */
+function aplicarFiltroSocios<T extends ConsultaFiltrable<T>>(consulta: T, { busqueda = "", estado = "" }: FiltroSocios): T {
   // Se quitan los símbolos que tienen significado en el filtro (comas, paréntesis, %...).
   const texto = busqueda.replace(/[^\p{L}\p{N} @._-]/gu, "").trim().slice(0, 60);
   if (texto) {
@@ -83,9 +89,44 @@ export async function listarSocios({ busqueda = "", estado = "" }: FiltroSocios)
   if ((ESTADOS as readonly string[]).includes(estado)) {
     consulta = consulta.eq("estado", estado as Estado);
   }
+  return consulta;
+}
 
-  const { data } = await consulta;
+/** Lista de socios para el equipo. La base de datos solo la devuelve a entrenadores y admin. */
+export async function listarSocios(filtro: FiltroSocios): Promise<Perfil[]> {
+  const supabase = await crearClienteServidor();
+  const consulta = supabase.from("perfiles").select(CAMPOS_SOCIO).order("fecha_alta", { ascending: false }).limit(200);
+
+  const { data } = await aplicarFiltroSocios(consulta, filtro);
   return (data as Perfil[] | null) ?? [];
+}
+
+const TAMANO_PAGINA = 1000;
+
+/**
+ * Todos los socios que coinciden con el filtro, sin el límite de la pantalla,
+ * leídos de 1000 en 1000. Si la base de datos falla lanza el error: es mejor
+ * no descargar nada que descargar una lista a medias.
+ */
+export async function listarSociosParaExportar(filtro: FiltroSocios): Promise<Perfil[]> {
+  const supabase = await crearClienteServidor();
+  const socios: Perfil[] = [];
+
+  for (let desde = 0; ; desde += TAMANO_PAGINA) {
+    const consulta = supabase
+      .from("perfiles")
+      .select(CAMPOS_SOCIO)
+      .order("fecha_alta", { ascending: false })
+      .order("id", { ascending: true })
+      .range(desde, desde + TAMANO_PAGINA - 1);
+
+    const { data, error } = await aplicarFiltroSocios(consulta, filtro);
+    if (error) throw new Error(`No se pudo leer la lista de socios: ${error.message}`);
+
+    const pagina = (data as unknown as Perfil[] | null) ?? [];
+    socios.push(...pagina);
+    if (pagina.length < TAMANO_PAGINA) return socios;
+  }
 }
 
 export async function obtenerSocio(id: string): Promise<Perfil | null> {

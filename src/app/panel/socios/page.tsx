@@ -11,12 +11,18 @@ export const metadata: Metadata = { title: "Socios" };
 const CAJA = "rounded-lg border border-borde bg-fondo px-3 py-2.5 text-texto placeholder:text-suave/60 focus:border-forja focus:outline-none";
 
 export default async function PaginaSocios({ searchParams }: PageProps<"/panel/socios">) {
-  await exigirRol(EQUIPO);
+  const usuario = await exigirRol(EQUIPO);
 
   const filtros = await searchParams;
   const busqueda = typeof filtros.q === "string" ? filtros.q : "";
   const estado = typeof filtros.estado === "string" ? filtros.estado : "";
   const socios = await listarSocios({ busqueda, estado });
+
+  // La descarga lleva los mismos filtros que se ven en pantalla; solo la ve el admin.
+  const parametros = new URLSearchParams();
+  if (busqueda) parametros.set("q", busqueda);
+  if (estado) parametros.set("estado", estado);
+  const enlaceCsv = `/api/socios/exportar${parametros.size ? `?${parametros}` : ""}`;
 
   return (
     <>
@@ -47,6 +53,12 @@ export default async function PaginaSocios({ searchParams }: PageProps<"/panel/s
           <Link href="/panel/socios" className={ESTILO_BOTON.secundario}>
             Quitar filtro
           </Link>
+        ) : null}
+        {usuario.rol === "admin" ? (
+          // <a> y no <Link>: es una descarga, no una página; no debe precargarse ni navegar en el cliente.
+          <a href={enlaceCsv} className={ESTILO_BOTON.secundario}>
+            Descargar CSV
+          </a>
         ) : null}
       </Form>
 

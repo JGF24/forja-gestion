@@ -2,7 +2,9 @@ import { Suspense, type ReactNode } from "react";
 import { cerrarSesion } from "@/app/acciones/auth";
 import { Menu, type Enlace } from "@/components/navegacion";
 import { Esqueleto, EtiquetaRol, Marca, Tarjeta } from "@/components/ui";
+import { asistenteConfigurado } from "@/lib/asistente/config";
 import { EQUIPO, exigirUsuario, obtenerUsuario } from "@/lib/auth";
+import { demoActiva } from "@/lib/demo";
 
 /**
  * Marco del panel. La cabecera y el hueco de la página son fijos y cargan al
@@ -62,10 +64,13 @@ async function BarraUsuario() {
   if (EQUIPO.includes(usuario.rol)) {
     enlaces.push({ href: "/panel/socios", texto: "Socios" });
     enlaces.push({ href: "/panel/estadisticas", texto: "Estadísticas" });
+    // Solo aparece donde hay clave de Claude y nunca en la demo pública (el servidor
+    // también lo rechaza: ocultar el enlace no basta).
+    if (asistenteConfigurado() && !demoActiva()) enlaces.push({ href: "/panel/asistente", texto: "Asistente" });
   }
 
   return (
-    <div className="flex flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <Menu enlaces={enlaces} />
       <div className="flex items-center gap-3">
         <span className="hidden text-sm text-suave sm:inline">{usuario.nombre || usuario.email}</span>

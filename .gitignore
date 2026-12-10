@@ -49,3 +49,7 @@ supabase/.branches/
 .open-next/
 .wrangler/
 .dev.vars
+
+# claude code (ajustes personales y ramas de trabajo en paralelo)
+.claude/settings.local.json
+.claude/worktrees/

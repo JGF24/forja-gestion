@@ -254,6 +254,31 @@ El adaptador de Cloudflare mete en el paquete todo lo que encuentra en los archi
 
 En local Stripe no puede mandar avisos, así que las pruebas los imitaban de uno en uno. Con la web publicada, Stripe manda varios casi a la vez, y dos que se atienden al mismo tiempo pueden cruzarse: el que leyó antes escribe después y deja guardado un estado viejo (por ejemplo, un plan que ya estaba cancelado). Se corrigió en `sincronizarSuscripcion`: después de escribir vuelve a preguntar a Stripe y, si ya dice otra cosa, repite.
 
+## Equipo de agentes de Claude Code
+
+El proyecto trae un equipo de cuatro agentes en `.claude/agents/`, como el del curso de agentes de MoureDev:
+
+| Agente | Qué hace | Puede | Modelo |
+|---|---|---|---|
+| `orquestador` | Jefe de equipo: planifica, reparte y comprueba. No escribe código. | Leer y buscar; llamar a Explore, implementador, tester y revisor | Opus |
+| `implementador` | Hace el cambio de código que se le encarga, y nada más. | Todo (leer, editar, ejecutar) | Sonnet |
+| `tester` | Escribe y ejecuta pruebas. Si el fallo está en la app, lo explica en vez de arreglarlo. | Escribir solo en `tests/` y `herramientas/probar-*.mjs` | Sonnet |
+| `revisor` | Revisa con contexto limpio y responde `APTO` o `NO APTO`. | Solo leer y buscar | Opus |
+
+Cada agente empieza con el contexto vacío: solo sabe lo que le pasa quien lo llama, y al terminar devuelve un resumen. Así la conversación principal no se llena y el revisor no se deja llevar por lo que pensó el implementador.
+
+**Cómo se usa:**
+
+- Un agente suelto, desde cualquier sesión de Claude Code: escribe `@` y elígelo (por ejemplo, `@revisor revisa src/lib/datos.ts`), o pídelo con palabras («pásale el revisor»).
+- El equipo entero, desde una terminal en esta carpeta: `claude --agent orquestador`. A partir de ahí solo hablas con el orquestador y él llama a los demás en orden (implementador → tester → revisor), con dos vueltas de corrección como mucho.
+
+**Lo que no depende de las instrucciones:**
+
+- `.claude/hooks/solo-pruebas.mjs` bloquea al tester si intenta escribir fuera de sus carpetas, aunque se le olvide la regla. Se prueba a mano con `echo {"tool_input":{"file_path":"src/lib/datos.ts"}} | node .claude/hooks/solo-pruebas.mjs` (sale con el código 2).
+- `.claude/settings.json` prohíbe a cualquier agente leer o cambiar `.env.local` y hacer `git push`, y obliga a preguntar antes de aplicar migraciones, publicar, tocar Stripe o cambiar los datos de ejemplo.
+
+Las prohibiciones se aplican siempre. El hook del tester y los comandos que se dejan sin preguntar (`npm test`, `git diff`…) solo funcionan cuando Claude Code confía en la carpeta: la primera vez que abras `claude` aquí, acepta el aviso de confianza.
+
 ## Nota sobre Next.js 16
 
 Esta versión cambia cosas respecto a las anteriores (por ejemplo, `middleware.ts` ahora es `proxy.ts`, y las páginas que leen la sesión van dentro de `<Suspense>`). Antes de tocar algo que no conozcas, mira la guía en `node_modules/next/dist/docs/`.

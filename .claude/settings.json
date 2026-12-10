@@ -1,0 +1,39 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm test)",
+      "Bash(npm test *)",
+      "Bash(npm run typecheck)",
+      "Bash(npm run lint)",
+      "Bash(npx vitest run *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)"
+    ],
+    "ask": [
+      "Bash(npx supabase db push *)",
+      "Bash(npx.cmd supabase db push *)",
+      "Bash(node herramientas/publicar-cloudflare.mjs *)",
+      "Bash(node herramientas/publicar-cloudflare.mjs)",
+      "Bash(npm run publicar *)",
+      "Bash(npm run publicar)",
+      "Bash(npx wrangler deploy *)",
+      "Bash(node herramientas/stripe-preparar.mjs *)",
+      "Bash(node herramientas/stripe-preparar.mjs)",
+      "Bash(node herramientas/stripe-webhook.mjs *)",
+      "Bash(node herramientas/stripe-webhook.mjs)",
+      "Bash(node herramientas/socios-ejemplo.mjs *)",
+      "Bash(node herramientas/socios-ejemplo.mjs)"
+    ],
+    "deny": [
+      "Bash(git push)",
+      "Bash(git push *)",
+      "Read(.env)",
+      "Read(.env.local)",
+      "Read(.dev.vars)",
+      "Edit(.env)",
+      "Edit(.env.local)",
+      "Edit(.dev.vars)"
+    ]
+  }
+}
